@@ -1,0 +1,6 @@
+{
+  "name": "Noor",
+  "description": "NOOR – Quran Audio Experience. A serene, luxury Quran audio listening interface with Qari and Surah libraries, audio player, playlists, favorites, and offline downloads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
