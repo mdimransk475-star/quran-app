@@ -1,12 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode as AnimRepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -32,9 +25,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
@@ -42,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +48,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,19 +58,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.example.model.AudioTrack
+import com.example.model.PlaybackStatus
 import com.example.model.Playlist
 import com.example.model.Qari
+import com.example.model.RevelationType
 import com.example.model.Surah
 import com.example.model.formatDuration
 import com.example.ui.theme.LocalNoorAccents
+import com.example.ui.theme.LocalNoorStrings
 
 @Composable
 fun NoorLogoMark(
@@ -108,7 +109,6 @@ fun NoorLogoMark(
                 (this.size.width - rectSize) / 2f,
                 (this.size.height - rectSize) / 2f
             )
-            // 8-pointed Rub el Hizb inspired geometric frame
             drawRect(
                 color = goldColor,
                 topLeft = topLeft,
@@ -123,7 +123,6 @@ fun NoorLogoMark(
                     style = Stroke(width = strokeWidth)
                 )
             }
-            // Inner luminous core dot
             drawCircle(
                 color = primaryColor.copy(alpha = 0.25f),
                 radius = this.size.minDimension * 0.18f
@@ -132,6 +131,92 @@ fun NoorLogoMark(
                 color = goldColor,
                 radius = this.size.minDimension * 0.11f
             )
+        }
+    }
+}
+
+@Composable
+fun QariPortraitImage(
+    qari: Qari,
+    modifier: Modifier = Modifier
+) {
+    if (qari.photoUrl != null) {
+        val context = LocalContext.current
+        SubcomposeAsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(qari.photoUrl)
+                .crossfade(true)
+                .build(),
+            contentDescription = qari.name,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+            loading = {
+                QariPortraitPlaceholder(qari = qari, showUnavailableNote = false)
+            },
+            error = {
+                QariPortraitPlaceholder(qari = qari, showUnavailableNote = true)
+            }
+        )
+    } else {
+        QariPortraitPlaceholder(
+            qari = qari,
+            showUnavailableNote = true,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+fun QariPortraitPlaceholder(
+    qari: Qari,
+    showUnavailableNote: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        accents.deepEmeraldCardStart,
+                        accents.deepEmeraldCardEnd
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(8.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = accents.gold.copy(alpha = 0.16f),
+                border = BorderStroke(1.2.dp, accents.gold.copy(alpha = 0.55f)),
+                modifier = Modifier.size(54.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = qari.initials,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = accents.gold,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            if (showUnavailableNote) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = strings.photoUnavailableLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accents.onEmeraldCard.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -192,7 +277,6 @@ fun SurahNumberBadge(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalNoorAccents.current
-    val borderColor = if (isActive) accents.gold else MaterialTheme.colorScheme.outline
     val bgColor = if (isActive) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
@@ -206,13 +290,6 @@ fun SurahNumberBadge(
             .background(bgColor),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRoundRect(
-                color = borderColor.copy(alpha = 0.45f),
-                style = Stroke(width = 1.2.dp.toPx()),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx(), 14.dp.toPx())
-            )
-        }
         Text(
             text = number.toString().padStart(3, '0'),
             style = MaterialTheme.typography.labelSmall,
@@ -228,6 +305,7 @@ fun SurahListCard(
     qariName: String,
     isActive: Boolean,
     isPlaying: Boolean,
+    isBuffering: Boolean,
     isFavorite: Boolean,
     isQueuedForDownload: Boolean,
     onPlayClick: () -> Unit,
@@ -237,19 +315,18 @@ fun SurahListCard(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalNoorAccents.current
-    val containerColor by animateColorAsState(
-        targetValue = if (isActive) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        label = "surah_card_color"
-    )
+    val strings = LocalNoorStrings.current
+    val containerColor = if (isActive) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
     val borderStroke = if (isActive) {
         BorderStroke(1.2.dp, accents.gold.copy(alpha = 0.75f))
     } else {
         BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     }
+    val revLabel = if (surah.revelationType == RevelationType.MAKKI) strings.makki else strings.madani
 
     Card(
         modifier = modifier
@@ -288,7 +365,7 @@ fun SurahListCard(
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
                     ) {
                         Text(
-                            text = surah.revelationType.label,
+                            text = revLabel,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -297,7 +374,7 @@ fun SurahListCard(
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${surah.englishMeaning} • ${surah.versesCount} verses",
+                    text = "${surah.englishMeaning} • ${surah.versesCount} ${strings.versesWord}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -321,7 +398,7 @@ fun SurahListCard(
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (isFavorite) "Remove ${surah.name} from favorites" else "Add ${surah.name} to favorites",
+                        contentDescription = surah.name,
                         tint = if (isFavorite) accents.gold else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -333,7 +410,7 @@ fun SurahListCard(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                        contentDescription = "Add ${surah.name} to playlist",
+                        contentDescription = strings.addToPlaylist,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -345,7 +422,7 @@ fun SurahListCard(
                 ) {
                     Icon(
                         imageVector = if (isQueuedForDownload) Icons.Rounded.DownloadDone else Icons.Rounded.DownloadForOffline,
-                        contentDescription = if (isQueuedForDownload) "Queued in download preview" else "Queue ${surah.name} download preview",
+                        contentDescription = strings.downloadsTitle,
                         tint = if (isQueuedForDownload) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -360,11 +437,19 @@ fun SurahListCard(
                             .fillMaxSize()
                             .testTag("surah_play_${surah.number}")
                     ) {
-                        Icon(
-                            imageVector = if (isActive && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = "Play ${surah.name}",
-                            tint = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        if (isActive && isBuffering) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (isActive && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = surah.name,
+                                tint = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
                 }
             }
@@ -382,9 +467,9 @@ fun QariCard(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
     Card(
-        modifier = modifier
-            .testTag("qari_card_${qari.id}"),
+        modifier = modifier.testTag("qari_card_${qari.id}"),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
@@ -401,13 +486,11 @@ fun QariCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(126.dp)
+                    .height(132.dp)
                     .clip(RoundedCornerShape(16.dp))
             ) {
-                Image(
-                    painter = painterResource(id = qari.artworkRes),
-                    contentDescription = "${qari.name} artwork",
-                    contentScale = ContentScale.Crop,
+                QariPortraitImage(
+                    qari = qari,
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(
@@ -445,14 +528,14 @@ fun QariCard(
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (isFavorite) "Unfavorite ${qari.name}" else "Favorite ${qari.name}",
+                        contentDescription = qari.name,
                         tint = if (isFavorite) accents.gold else Color.White
                     )
                 }
                 Text(
                     text = qari.country,
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = Color.White.copy(alpha = 0.92f),
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(10.dp)
@@ -468,7 +551,7 @@ fun QariCard(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "${qari.surahCount} Surahs • ${qari.style.label}",
+                text = "${qari.surahCount} ${strings.surahsWord} • ${qari.style.label}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -481,27 +564,25 @@ fun QariCard(
 @Composable
 fun MiniPlayerBar(
     track: AudioTrack,
-    isPlaying: Boolean,
+    playbackStatus: PlaybackStatus,
     onOpenPlayer: () -> Unit,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
     val progressFraction = if (track.surah.durationSeconds > 0) {
         (track.progressSeconds.toFloat() / track.surah.durationSeconds.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    val pulseTransition = rememberInfiniteTransition(label = "mini_player_pulse")
-    val eqAlpha by pulseTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = AnimRepeatMode.Reverse
-        ),
-        label = "eq_alpha"
-    )
+    val statusText = when (playbackStatus) {
+        PlaybackStatus.LOADING -> strings.stateBuffering
+        PlaybackStatus.PLAYING -> strings.statePlaying
+        PlaybackStatus.PAUSED -> strings.statePaused
+        PlaybackStatus.ERROR -> strings.stateError
+        PlaybackStatus.IDLE -> strings.stateReady
+    }
 
     Surface(
         modifier = modifier
@@ -527,27 +608,10 @@ fun MiniPlayerBar(
                         .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
                 ) {
-                    Image(
-                        painter = painterResource(id = track.surah.artworkRes),
-                        contentDescription = "${track.surah.name} artwork",
-                        contentScale = ContentScale.Crop,
+                    QariPortraitImage(
+                        qari = track.qari,
                         modifier = Modifier.fillMaxSize()
                     )
-                    if (isPlaying) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.35f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.GraphicEq,
-                                contentDescription = "Active preview",
-                                tint = accents.gold.copy(alpha = eqAlpha),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -563,20 +627,30 @@ fun MiniPlayerBar(
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = accents.gold.copy(alpha = 0.22f)
+                            color = if (playbackStatus == PlaybackStatus.ERROR) {
+                                MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
+                            } else {
+                                accents.gold.copy(alpha = 0.22f)
+                            }
                         ) {
                             Text(
-                                text = "Preview",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = accents.gold,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                text = statusText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (playbackStatus == PlaybackStatus.ERROR) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    accents.gold
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                             )
                         }
                     }
                     Text(
                         text = track.qari.name,
                         style = MaterialTheme.typography.bodySmall,
-                        color = accents.onEmeraldCard.copy(alpha = 0.78f),
+                        color = accents.onEmeraldCard.copy(alpha = 0.8f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -587,11 +661,28 @@ fun MiniPlayerBar(
                         .minimumInteractiveComponentSize()
                         .testTag("mini_player_play_pause")
                 ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause preview" else "Play preview",
-                        tint = accents.gold
-                    )
+                    when (playbackStatus) {
+                        PlaybackStatus.LOADING -> CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = accents.gold
+                        )
+                        PlaybackStatus.ERROR -> Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = strings.retryPlayback,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        PlaybackStatus.PLAYING -> Icon(
+                            imageVector = Icons.Rounded.Pause,
+                            contentDescription = strings.statePaused,
+                            tint = accents.gold
+                        )
+                        else -> Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = strings.statePlaying,
+                            tint = accents.gold
+                        )
+                    }
                 }
                 IconButton(
                     onClick = onNext,
@@ -601,7 +692,7 @@ fun MiniPlayerBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Next Surah",
+                        contentDescription = "Next",
                         tint = accents.onEmeraldCard
                     )
                 }
@@ -629,6 +720,7 @@ fun AddToPlaylistBottomSheet(
     onCreateNewPlaylistClick: () -> Unit
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
@@ -640,7 +732,7 @@ fun AddToPlaylistBottomSheet(
                 .padding(bottom = 28.dp)
         ) {
             Text(
-                text = "Add to Playlist",
+                text = strings.addToPlaylist,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -661,7 +753,7 @@ fun AddToPlaylistBottomSheet(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, tint = accents.gold)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Create New Playlist", color = MaterialTheme.colorScheme.onSurface)
+                Text(strings.createNewPlaylist, color = MaterialTheme.colorScheme.onSurface)
             }
             Spacer(modifier = Modifier.height(14.dp))
             playlists.forEach { playlist ->
@@ -698,7 +790,7 @@ fun AddToPlaylistBottomSheet(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${playlist.surahNumbers.size} Surahs",
+                                text = "${playlist.surahNumbers.size} ${strings.surahsWord}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -706,7 +798,7 @@ fun AddToPlaylistBottomSheet(
                         if (alreadyAdded) {
                             Icon(
                                 imageVector = Icons.Rounded.Check,
-                                contentDescription = "Already in playlist",
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -719,7 +811,7 @@ fun AddToPlaylistBottomSheet(
 
 @Composable
 fun NoorEmptyState(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     description: String,
     actionLabel: String? = null,
@@ -757,14 +849,15 @@ fun NoorEmptyState(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                textAlign = TextAlign.Center
             )
             if (actionLabel != null && onActionClick != null) {
                 Spacer(modifier = Modifier.height(18.dp))

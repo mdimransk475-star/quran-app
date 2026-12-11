@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Forest
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Pause
@@ -35,6 +36,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -43,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,15 +61,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AudioTrack
+import com.example.model.PlaybackStatus
 import com.example.model.Qari
+import com.example.model.RevelationType
 import com.example.model.Surah
 import com.example.model.formatDuration
 import com.example.ui.components.NoorLogoMark
 import com.example.ui.components.QariCard
+import com.example.ui.components.QariPortraitImage
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SurahListCard
 import com.example.ui.theme.LocalNoorAccents
-import com.example.ui.theme.NoorThemePreference
+import com.example.ui.theme.LocalNoorStrings
 import com.example.viewmodel.NoorUiState
 import java.util.Calendar
 
@@ -80,7 +86,8 @@ fun HomeScreen(
     onNavigateToDownloads: () -> Unit,
     onNavigateToFavorites: () -> Unit,
     onNavigateToPlaylists: () -> Unit,
-    onSelectQari: (Qari) -> Unit,
+    onNavigateToSoundscape: () -> Unit,
+    onOpenQariProfile: (Qari) -> Unit,
     onToggleFavoriteQari: (String) -> Unit,
     onPlaySurah: (Surah) -> Unit,
     onToggleFavoriteSurah: (Int) -> Unit,
@@ -90,9 +97,18 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalNoorAccents.current
-    val featuredQaris = uiState.qaris.filter { it.isFeatured }
-    val popularSurahs = uiState.surahs.filter { it.isPopular }.take(5)
-    val greeting = resolveGreeting()
+    val strings = LocalNoorStrings.current
+    val featuredQaris = remember(uiState.qaris) { uiState.qaris.filter { it.isFeatured } }
+    val popularSurahs = remember(uiState.surahs) { uiState.surahs.filter { it.isPopular }.take(5) }
+    val greeting = remember(strings) {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        when (hour) {
+            in 4..11 -> strings.greetingMorning
+            in 12..16 -> strings.greetingAfternoon
+            in 17..20 -> strings.greetingEvening
+            else -> strings.greetingNight
+        }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -115,13 +131,13 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "NOOR",
+                            text = strings.brandTitle,
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Quran Audio Experience",
+                            text = strings.brandSubtitle,
                             style = MaterialTheme.typography.labelMedium,
                             color = accents.gold
                         )
@@ -140,7 +156,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Brightness4,
-                            contentDescription = "Switch Theme (${uiState.themePreference.name})",
+                            contentDescription = strings.themeModeLabel,
                             tint = accents.gold
                         )
                     }
@@ -154,12 +170,12 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .height(178.dp)
+                    .height(172.dp)
                     .clip(RoundedCornerShape(26.dp))
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_home_hero),
-                    contentDescription = "Noor peaceful Islamic archway banner",
+                    contentDescription = strings.brandTitle,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -188,7 +204,7 @@ fun HomeScreen(
                         border = BorderStroke(1.dp, accents.gold.copy(alpha = 0.45f))
                     ) {
                         Text(
-                            text = "Peaceful Listening • Audio Edition",
+                            text = strings.heroBadge,
                             style = MaterialTheme.typography.labelMedium,
                             color = accents.gold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -202,9 +218,9 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Immerse your heart in serene Quran recitations from renowned Qaris.",
+                            text = strings.heroSubtitle,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.86f),
+                            color = Color.White.copy(alpha = 0.88f),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -217,13 +233,13 @@ fun HomeScreen(
         item {
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 SectionHeader(
-                    title = "Continue Listening",
-                    subtitle = "Pick up right where you paused"
+                    title = strings.continueListening,
+                    subtitle = strings.continueSubtitle
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 ContinueListeningCard(
                     track = uiState.currentTrack,
-                    isPlaying = uiState.isPreviewActive,
+                    playbackStatus = uiState.playbackStatus,
                     onResumeClick = {
                         onResumeContinueListening()
                         onOpenPlayer()
@@ -233,12 +249,12 @@ fun HomeScreen(
             }
         }
 
-        // 4. Quick Access Grid (Downloads, Favorites, Playlists, Libraries)
+        // 4. Quick Access Grid
         item {
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 SectionHeader(
-                    title = "Quick Access",
-                    subtitle = "Explore your collections and libraries"
+                    title = strings.quickAccess,
+                    subtitle = strings.quickAccessSubtitle
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
@@ -246,16 +262,16 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     QuickAccessTile(
-                        title = "Downloads",
-                        subtitle = "${uiState.downloadItems.size} preview items",
-                        icon = Icons.Rounded.DownloadForOffline,
-                        onClick = onNavigateToDownloads,
-                        tag = "quick_access_downloads",
+                        title = strings.soundscapeTitle,
+                        subtitle = strings.soundscapeShortSub,
+                        icon = Icons.Rounded.Forest,
+                        onClick = onNavigateToSoundscape,
+                        tag = "quick_access_soundscape",
                         modifier = Modifier.weight(1f)
                     )
                     QuickAccessTile(
-                        title = "Favorites",
-                        subtitle = "${uiState.favoriteSurahNumbers.size + uiState.favoriteQariIds.size} saved",
+                        title = strings.favoritesTitle,
+                        subtitle = "${uiState.favoriteSurahNumbers.size + uiState.favoriteQariIds.size} ${strings.savedWord}",
                         icon = Icons.Rounded.Favorite,
                         onClick = onNavigateToFavorites,
                         tag = "quick_access_favorites",
@@ -268,19 +284,19 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     QuickAccessTile(
-                        title = "Playlists",
-                        subtitle = "${uiState.playlists.size} collections",
+                        title = strings.playlistsTitle,
+                        subtitle = "${uiState.playlists.size} ${strings.collectionsWord}",
                         icon = Icons.AutoMirrored.Rounded.QueueMusic,
                         onClick = onNavigateToPlaylists,
                         tag = "quick_access_playlists",
                         modifier = Modifier.weight(1f)
                     )
                     QuickAccessTile(
-                        title = "Surah Library",
-                        subtitle = "${uiState.surahs.size} chapters",
-                        icon = Icons.Rounded.LibraryMusic,
-                        onClick = onNavigateToSurahs,
-                        tag = "quick_access_surahs",
+                        title = strings.downloadsTitle,
+                        subtitle = "${uiState.downloadItems.size} ${strings.itemsWord}",
+                        icon = Icons.Rounded.DownloadForOffline,
+                        onClick = onNavigateToDownloads,
+                        tag = "quick_access_downloads",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -291,9 +307,9 @@ fun HomeScreen(
         item {
             Column {
                 SectionHeader(
-                    title = "Featured Qaris",
-                    subtitle = "Distinguished voices of the Quran",
-                    actionLabel = "All Qaris",
+                    title = strings.featuredQaris,
+                    subtitle = strings.featuredQarisSubtitle,
+                    actionLabel = strings.allQaris,
                     actionTag = "home_all_qaris_btn",
                     onActionClick = onNavigateToQaris,
                     modifier = Modifier.padding(horizontal = 20.dp)
@@ -308,7 +324,7 @@ fun HomeScreen(
                             qari = qari,
                             isFavorite = uiState.favoriteQariIds.contains(qari.id),
                             isSelected = uiState.currentTrack.qari.id == qari.id,
-                            onClick = { onSelectQari(qari) },
+                            onClick = { onOpenQariProfile(qari) },
                             onFavoriteClick = { onToggleFavoriteQari(qari.id) },
                             modifier = Modifier.width(184.dp)
                         )
@@ -322,8 +338,8 @@ fun HomeScreen(
             item {
                 Column {
                     SectionHeader(
-                        title = "Recently Played",
-                        subtitle = "Your recent recitation sessions",
+                        title = strings.recentlyPlayed,
+                        subtitle = strings.recentlyPlayedSubtitle,
                         modifier = Modifier.padding(horizontal = 20.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -345,9 +361,9 @@ fun HomeScreen(
         // 7. Popular Surahs List
         item {
             SectionHeader(
-                title = "Popular Surahs",
-                subtitle = "Frequently listened chapters",
-                actionLabel = "See All",
+                title = strings.popularSurahs,
+                subtitle = strings.popularSurahsSubtitle,
+                actionLabel = strings.seeAll,
                 actionTag = "home_all_surahs_btn",
                 onActionClick = onNavigateToSurahs,
                 modifier = Modifier.padding(horizontal = 20.dp)
@@ -361,7 +377,8 @@ fun HomeScreen(
                 surah = surah,
                 qariName = uiState.currentTrack.qari.name,
                 isActive = isCurrent,
-                isPlaying = isCurrent && uiState.isPreviewActive,
+                isPlaying = isCurrent && uiState.playbackStatus == PlaybackStatus.PLAYING,
+                isBuffering = isCurrent && uiState.playbackStatus == PlaybackStatus.LOADING,
                 isFavorite = uiState.favoriteSurahNumbers.contains(surah.number),
                 isQueuedForDownload = isQueued,
                 onPlayClick = { onPlaySurah(surah) },
@@ -404,12 +421,12 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Browse Full Qari Library",
+                            text = strings.browseFullQariTitle,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Compare Murattal, Mujawwad & Haramain reciters",
+                            text = strings.browseFullQariSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -423,14 +440,17 @@ fun HomeScreen(
 @Composable
 private fun ContinueListeningCard(
     track: AudioTrack,
-    isPlaying: Boolean,
+    playbackStatus: PlaybackStatus,
     onResumeClick: () -> Unit,
     onOpenPlayerClick: () -> Unit
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
     val progress = if (track.surah.durationSeconds > 0) {
         (track.progressSeconds.toFloat() / track.surah.durationSeconds.toFloat()).coerceIn(0f, 1f)
     } else 0f
+
+    val revLabel = if (track.surah.revelationType == RevelationType.MAKKI) strings.makki else strings.madani
 
     Card(
         modifier = Modifier
@@ -456,10 +476,8 @@ private fun ContinueListeningCard(
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(id = track.surah.artworkRes),
-                        contentDescription = track.surah.name,
-                        contentScale = ContentScale.Crop,
+                    QariPortraitImage(
+                        qari = track.qari,
                         modifier = Modifier
                             .size(68.dp)
                             .clip(RoundedCornerShape(16.dp))
@@ -467,7 +485,7 @@ private fun ContinueListeningCard(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "SURAH ${track.surah.number.toString().padStart(3, '0')} • ${track.surah.revelationType.label.uppercase()}",
+                            text = "${track.surah.number.toString().padStart(3, '0')} • $revLabel",
                             style = MaterialTheme.typography.labelSmall,
                             color = accents.gold
                         )
@@ -499,10 +517,21 @@ private fun ContinueListeningCard(
                             .size(48.dp)
                             .testTag("continue_listening_play_btn")
                     ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = "Resume ${track.surah.name}"
-                        )
+                        when (playbackStatus) {
+                            PlaybackStatus.LOADING -> CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = accents.onGoldContainer
+                            )
+                            PlaybackStatus.PLAYING -> Icon(
+                                imageVector = Icons.Rounded.Pause,
+                                contentDescription = strings.statePaused
+                            )
+                            else -> Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = strings.statePlaying
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
@@ -522,12 +551,12 @@ private fun ContinueListeningCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "${formatDuration(track.progressSeconds)} elapsed",
+                        text = "${formatDuration(track.progressSeconds)} ${strings.elapsedWord}",
                         style = MaterialTheme.typography.labelSmall,
                         color = accents.onEmeraldCard.copy(alpha = 0.78f)
                     )
                     Text(
-                        text = "${formatDuration(track.surah.durationSeconds)} total",
+                        text = "${formatDuration(track.surah.durationSeconds)} ${strings.totalWord}",
                         style = MaterialTheme.typography.labelSmall,
                         color = accents.onEmeraldCard.copy(alpha = 0.78f)
                     )
@@ -620,10 +649,8 @@ private fun RecentlyPlayedCard(
                     .size(48.dp)
                     .clip(RoundedCornerShape(12.dp))
             ) {
-                Image(
-                    painter = painterResource(id = track.surah.artworkRes),
-                    contentDescription = track.surah.name,
-                    contentScale = ContentScale.Crop,
+                QariPortraitImage(
+                    qari = track.qari,
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(
@@ -663,15 +690,5 @@ private fun RecentlyPlayedCard(
                 )
             }
         }
-    }
-}
-
-private fun resolveGreeting(): String {
-    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    return when (hour) {
-        in 4..11 -> "As-Salamu Alaykum,\nPeaceful Morning"
-        in 12..16 -> "As-Salamu Alaykum,\nBlessed Afternoon"
-        in 17..20 -> "As-Salamu Alaykum,\nSerene Evening"
-        else -> "As-Salamu Alaykum,\nTranquil Night"
     }
 }

@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -33,7 +31,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -70,6 +67,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.model.PlaybackStatus
 import com.example.model.Playlist
 import com.example.model.Qari
 import com.example.model.RecitationStyle
@@ -80,12 +78,21 @@ import com.example.ui.components.NoorEmptyState
 import com.example.ui.components.QariCard
 import com.example.ui.components.SurahListCard
 import com.example.ui.theme.LocalNoorAccents
+import com.example.ui.theme.LocalNoorStrings
 import com.example.viewmodel.NoorUiState
 
-enum class LibraryTab(val title: String) {
-    SURAHS("Surahs"),
-    QARIS("Qaris"),
-    PLAYLISTS("Playlists")
+enum class LibraryTab {
+    SURAHS,
+    QARIS,
+    PLAYLISTS
+}
+
+private enum class SurahFilterKey {
+    ALL,
+    MAKKI,
+    MADANI,
+    SHORT,
+    JUZ30
 }
 
 @Composable
@@ -96,7 +103,7 @@ fun LibraryHubScreen(
     onToggleFavoriteSurah: (Int) -> Unit,
     onOpenPlaylistSheet: (Surah) -> Unit,
     onToggleDownloadPreview: (Surah) -> Unit,
-    onSelectQari: (Qari) -> Unit,
+    onOpenQariProfile: (Qari) -> Unit,
     onToggleFavoriteQari: (String) -> Unit,
     onCreatePlaylist: (String, String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
@@ -105,6 +112,7 @@ fun LibraryHubScreen(
 ) {
     var selectedTabIndex by remember(initialTab) { mutableIntStateOf(initialTab.ordinal) }
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
 
     Column(
         modifier = modifier
@@ -113,12 +121,12 @@ fun LibraryHubScreen(
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
             Text(
-                text = "Library",
+                text = strings.libraryTitle,
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Explore Surahs, distinguished Qaris, and personal playlists",
+                text = strings.librarySubtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -136,12 +144,17 @@ fun LibraryHubScreen(
             }
         ) {
             LibraryTab.entries.forEachIndexed { index, tab ->
+                val title = when (tab) {
+                    LibraryTab.SURAHS -> strings.tabSurahs
+                    LibraryTab.QARIS -> strings.tabQaris
+                    LibraryTab.PLAYLISTS -> strings.tabPlaylists
+                }
                 Tab(
                     selected = selectedTabIndex == index,
                     onClick = { selectedTabIndex = index },
                     text = {
                         Text(
-                            text = tab.title,
+                            text = title,
                             style = MaterialTheme.typography.labelLarge
                         )
                     },
@@ -162,10 +175,7 @@ fun LibraryHubScreen(
 
             LibraryTab.QARIS -> QariLibraryContent(
                 uiState = uiState,
-                onSelectQari = { qari ->
-                    onSelectQari(qari)
-                    selectedTabIndex = LibraryTab.SURAHS.ordinal
-                },
+                onOpenQariProfile = onOpenQariProfile,
                 onToggleFavoriteQari = onToggleFavoriteQari
             )
 
@@ -235,9 +245,9 @@ fun SurahLibraryContent(
     onSwitchToQaris: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalNoorStrings.current
     var searchQuery by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf("All") }
-    val filters = listOf("All", "Makki", "Madani", "Short Surahs", "Juz 30")
+    var selectedFilter by remember { mutableStateOf(SurahFilterKey.ALL) }
 
     val filteredSurahs = remember(uiState.surahs, searchQuery, selectedFilter) {
         uiState.surahs.filter { surah ->
@@ -246,11 +256,11 @@ fun SurahLibraryContent(
                 surah.englishMeaning.contains(searchQuery, ignoreCase = true) ||
                 surah.number.toString().contains(searchQuery.trim())
             val matchesFilter = when (selectedFilter) {
-                "Makki" -> surah.revelationType == RevelationType.MAKKI
-                "Madani" -> surah.revelationType == RevelationType.MADANI
-                "Short Surahs" -> surah.versesCount <= 40
-                "Juz 30" -> surah.juzLabel == "Juz 30"
-                else -> true
+                SurahFilterKey.MAKKI -> surah.revelationType == RevelationType.MAKKI
+                SurahFilterKey.MADANI -> surah.revelationType == RevelationType.MADANI
+                SurahFilterKey.SHORT -> surah.versesCount <= 40
+                SurahFilterKey.JUZ30 -> surah.juzLabel == "Juz 30"
+                SurahFilterKey.ALL -> true
             }
             matchesQuery && matchesFilter
         }
@@ -286,12 +296,12 @@ fun SurahLibraryContent(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Reciter: ${uiState.currentTrack.qari.name}",
+                            text = "${strings.reciterLabel}: ${uiState.currentTrack.qari.name}",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${uiState.currentTrack.qari.style.label} • Tap to change Qari",
+                            text = "${uiState.currentTrack.qari.style.label} • ${strings.tapToChangeQari}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -300,30 +310,34 @@ fun SurahLibraryContent(
             }
         }
 
-        // Search Bar
         item {
             NoorSearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
-                placeholder = "Search Surah name, meaning, or number...",
+                placeholder = strings.searchSurahPlaceholder,
                 tag = "surah_search_input"
             )
         }
 
-        // Filter Chips
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(filters) { filter ->
-                    val selected = filter == selectedFilter
+                items(SurahFilterKey.entries) { filter ->
+                    val label = when (filter) {
+                        SurahFilterKey.ALL -> strings.allFilter
+                        SurahFilterKey.MAKKI -> strings.makki
+                        SurahFilterKey.MADANI -> strings.madani
+                        SurahFilterKey.SHORT -> strings.shortSurahs
+                        SurahFilterKey.JUZ30 -> strings.juz30
+                    }
                     FilterChip(
-                        selected = selected,
+                        selected = filter == selectedFilter,
                         onClick = { selectedFilter = filter },
-                        label = { Text(filter) },
+                        label = { Text(label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        modifier = Modifier.testTag("surah_filter_${filter.lowercase().replace(" ", "_")}")
+                        modifier = Modifier.testTag("surah_filter_${filter.name.lowercase()}")
                     )
                 }
             }
@@ -333,12 +347,12 @@ fun SurahLibraryContent(
             item {
                 NoorEmptyState(
                     icon = Icons.Rounded.LibraryMusic,
-                    title = "No matching Surahs",
-                    description = "Try clearing your search or choosing another revelation filter.",
-                    actionLabel = "Reset Filters",
+                    title = strings.noMatchingSurahs,
+                    description = strings.noMatchingSurahsDesc,
+                    actionLabel = strings.resetFilters,
                     onActionClick = {
                         searchQuery = ""
-                        selectedFilter = "All"
+                        selectedFilter = SurahFilterKey.ALL
                     }
                 )
             }
@@ -350,7 +364,8 @@ fun SurahLibraryContent(
                     surah = surah,
                     qariName = uiState.currentTrack.qari.name,
                     isActive = isCurrent,
-                    isPlaying = isCurrent && uiState.isPreviewActive,
+                    isPlaying = isCurrent && uiState.playbackStatus == PlaybackStatus.PLAYING,
+                    isBuffering = isCurrent && uiState.playbackStatus == PlaybackStatus.LOADING,
                     isFavorite = uiState.favoriteSurahNumbers.contains(surah.number),
                     isQueuedForDownload = isQueued,
                     onPlayClick = { onPlaySurah(surah) },
@@ -365,17 +380,16 @@ fun SurahLibraryContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QariLibraryContent(
     uiState: NoorUiState,
-    onSelectQari: (Qari) -> Unit,
+    onOpenQariProfile: (Qari) -> Unit,
     onToggleFavoriteQari: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalNoorStrings.current
     var searchQuery by remember { mutableStateOf("") }
     var selectedStyle by remember { mutableStateOf<RecitationStyle?>(null) }
-    var inspectedQari by remember { mutableStateOf<Qari?>(null) }
 
     val filteredQaris = remember(uiState.qaris, searchQuery, selectedStyle) {
         uiState.qaris.filter { qari ->
@@ -399,7 +413,7 @@ fun QariLibraryContent(
             NoorSearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
-                placeholder = "Search Qari by name or country...",
+                placeholder = strings.searchQariPlaceholder,
                 tag = "qari_search_input"
             )
 
@@ -408,7 +422,7 @@ fun QariLibraryContent(
                     FilterChip(
                         selected = selectedStyle == null,
                         onClick = { selectedStyle = null },
-                        label = { Text("All Styles") },
+                        label = { Text(strings.allStyles) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary
@@ -435,9 +449,9 @@ fun QariLibraryContent(
             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                 NoorEmptyState(
                     icon = Icons.Rounded.Person,
-                    title = "No Qaris Found",
-                    description = "Try searching another reciter name or style.",
-                    actionLabel = "Show All Qaris",
+                    title = strings.noQarisFound,
+                    description = strings.noQarisFoundDesc,
+                    actionLabel = strings.showAllQaris,
                     onActionClick = {
                         searchQuery = ""
                         selectedStyle = null
@@ -462,75 +476,10 @@ fun QariLibraryContent(
                             qari = qari,
                             isFavorite = uiState.favoriteQariIds.contains(qari.id),
                             isSelected = uiState.currentTrack.qari.id == qari.id,
-                            onClick = { inspectedQari = qari },
+                            onClick = { onOpenQariProfile(qari) },
                             onFavoriteClick = { onToggleFavoriteQari(qari.id) }
                         )
                     }
-                }
-            }
-        }
-    }
-
-    inspectedQari?.let { qari ->
-        ModalBottomSheet(
-            onDismissRequest = { inspectedQari = null },
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp)
-                    .padding(bottom = 28.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(id = qari.artworkRes),
-                        contentDescription = qari.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = qari.name,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${qari.country} • ${qari.style.label}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = LocalNoorAccents.current.gold
-                        )
-                        Text(
-                            text = "${qari.surahCount} Surahs available in catalog",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = qari.bio,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(20.dp))
-                Button(
-                    onClick = {
-                        onSelectQari(qari)
-                        inspectedQari = null
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("qari_sheet_listen_btn"),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Select Qari & Browse Surahs")
                 }
             }
         }
@@ -550,6 +499,7 @@ fun PlaylistsContent(
     var showCreateDialog by remember { mutableStateOf(false) }
     var activePlaylistId by remember { mutableStateOf<String?>(null) }
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
 
     val activePlaylist = uiState.playlists.find { it.id == activePlaylistId }
 
@@ -575,7 +525,7 @@ fun PlaylistsContent(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Create New Playlist")
+                Text(strings.createNewPlaylist)
             }
         }
 
@@ -583,9 +533,9 @@ fun PlaylistsContent(
             item {
                 NoorEmptyState(
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                    title = "No Playlists Yet",
-                    description = "Group your favorite Surahs for morning, evening, or Friday listening.",
-                    actionLabel = "Create Playlist",
+                    title = strings.noPlaylists,
+                    description = strings.noPlaylistsDesc,
+                    actionLabel = strings.createNewPlaylist,
                     onActionClick = { showCreateDialog = true }
                 )
             }
@@ -593,7 +543,7 @@ fun PlaylistsContent(
             items(uiState.playlists, key = { it.id }) { playlist ->
                 PlaylistCard(
                     playlist = playlist,
-                    qariName = uiState.qaris.find { it.id == playlist.qariId }?.name ?: "Various Qaris",
+                    qariName = uiState.qaris.find { it.id == playlist.qariId }?.name ?: "",
                     onClick = { activePlaylistId = playlist.id },
                     onDeleteClick = { onDeletePlaylist(playlist.id) }
                 )
@@ -639,8 +589,8 @@ fun PlaylistsContent(
                 if (playlistSurahs.isEmpty()) {
                     NoorEmptyState(
                         icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        title = "Playlist is Empty",
-                        description = "Tap the Add to Playlist icon on any Surah in the library to add chapters here."
+                        title = strings.playlistEmpty,
+                        description = strings.playlistEmptyDesc
                     )
                 } else {
                     playlistSurahs.forEach { surah ->
@@ -683,7 +633,7 @@ fun PlaylistsContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = "Remove ${surah.name}",
+                                        contentDescription = "Remove",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -704,6 +654,7 @@ private fun PlaylistCard(
     onDeleteClick: () -> Unit
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -745,7 +696,7 @@ private fun PlaylistCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${playlist.surahNumbers.size} Surahs • $qariName",
+                    text = "${playlist.surahNumbers.size} ${strings.surahsWord} • $qariName",
                     style = MaterialTheme.typography.labelMedium,
                     color = accents.gold
                 )
@@ -758,7 +709,7 @@ private fun PlaylistCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Delete ${playlist.title}",
+                    contentDescription = "Delete",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -771,6 +722,7 @@ fun CreatePlaylistDialog(
     onDismiss: () -> Unit,
     onConfirm: (String, String) -> Unit
 ) {
+    val strings = LocalNoorStrings.current
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
 
@@ -778,7 +730,7 @@ fun CreatePlaylistDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "New Playlist",
+                text = strings.newPlaylistTitle,
                 style = MaterialTheme.typography.headlineSmall
             )
         },
@@ -787,8 +739,8 @@ fun CreatePlaylistDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Playlist Name") },
-                    placeholder = { Text("e.g., Fajr Reflections") },
+                    label = { Text(strings.playlistNameLabel) },
+                    placeholder = { Text(strings.playlistNameHint) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -797,8 +749,8 @@ fun CreatePlaylistDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description (Optional)") },
-                    placeholder = { Text("Calm chapters for dawn") },
+                    label = { Text(strings.playlistDescLabel) },
+                    placeholder = { Text(strings.playlistDescHint) },
                     maxLines = 2,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -812,12 +764,12 @@ fun CreatePlaylistDialog(
                 enabled = title.trim().isNotEmpty(),
                 modifier = Modifier.testTag("dialog_playlist_confirm_btn")
             ) {
-                Text("Create")
+                Text(strings.createAction)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(strings.cancelAction)
             }
         }
     )
@@ -841,7 +793,7 @@ fun NoorSearchField(
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                    Icon(Icons.Rounded.Close, contentDescription = "Clear")
                 }
             }
         },

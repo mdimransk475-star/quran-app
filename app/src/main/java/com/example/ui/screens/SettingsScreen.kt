@@ -17,11 +17,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,15 +41,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.i18n.AppLanguage
 import com.example.model.AudioQualityOption
 import com.example.ui.components.NoorLogoMark
 import com.example.ui.theme.LocalNoorAccents
+import com.example.ui.theme.LocalNoorStrings
 import com.example.ui.theme.NoorThemePreference
 import com.example.viewmodel.NoorUiState
 
 @Composable
 fun SettingsScreen(
     uiState: NoorUiState,
+    onLanguageChange: (AppLanguage) -> Unit,
     onThemeChange: (NoorThemePreference) -> Unit,
     onAudioQualityChange: (AudioQualityOption) -> Unit,
     onAutoPlayChange: (Boolean) -> Unit,
@@ -58,6 +63,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
 
     LazyColumn(
         modifier = modifier
@@ -69,23 +75,99 @@ fun SettingsScreen(
         item {
             Column {
                 Text(
-                    text = "Settings",
+                    text = strings.settingsTitle,
                     style = MaterialTheme.typography.displaySmall,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Customize theme, playback preferences, and listening setup",
+                    text = strings.settingsSubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
+        // Language Selection Section (English & Bengali / বাংলা)
+        item {
+            SettingsGroupCard(title = strings.languageSection) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Translate,
+                        contentDescription = null,
+                        tint = accents.gold,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = strings.languageLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = strings.languageHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AppLanguage.entries.forEach { lang ->
+                        val selected = uiState.language == lang
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { onLanguageChange(lang) }
+                                .testTag("language_option_${lang.code}"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) accents.gold else MaterialTheme.colorScheme.outlineVariant
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = lang.nativeLabel,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = accents.gold,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Appearance / Theme Switcher
         item {
-            SettingsGroupCard(title = "Appearance") {
+            SettingsGroupCard(title = strings.appearanceSection) {
                 Text(
-                    text = "Theme Mode",
+                    text = strings.themeModeLabel,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -95,7 +177,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ThemeOptionButton(
-                        label = "System",
+                        label = strings.themeSystem,
                         icon = Icons.Rounded.BrightnessAuto,
                         selected = uiState.themePreference == NoorThemePreference.SYSTEM,
                         onClick = { onThemeChange(NoorThemePreference.SYSTEM) },
@@ -103,7 +185,7 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f)
                     )
                     ThemeOptionButton(
-                        label = "Light",
+                        label = strings.themeLight,
                         icon = Icons.Rounded.LightMode,
                         selected = uiState.themePreference == NoorThemePreference.LIGHT,
                         onClick = { onThemeChange(NoorThemePreference.LIGHT) },
@@ -111,7 +193,7 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f)
                     )
                     ThemeOptionButton(
-                        label = "Dark",
+                        label = strings.themeDark,
                         icon = Icons.Rounded.DarkMode,
                         selected = uiState.themePreference == NoorThemePreference.DARK,
                         onClick = { onThemeChange(NoorThemePreference.DARK) },
@@ -124,7 +206,7 @@ fun SettingsScreen(
 
         // Audio & Playback Preferences
         item {
-            SettingsGroupCard(title = "Audio Preferences") {
+            SettingsGroupCard(title = strings.audioPreferencesSection) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -139,7 +221,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Default Playback Speed",
+                            text = strings.defaultSpeedLabel,
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -188,13 +270,18 @@ fun SettingsScreen(
                 )
 
                 Text(
-                    text = "Preferred Audio Quality",
+                    text = strings.preferredQualityLabel,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 AudioQualityOption.entries.forEach { option ->
                     val selected = uiState.audioQuality == option
+                    val (label, detail) = when (option) {
+                        AudioQualityOption.HIGH -> strings.qualityHigh to strings.qualityHighDetail
+                        AudioQualityOption.STANDARD -> strings.qualityStandard to strings.qualityStandardDetail
+                        AudioQualityOption.SAVER -> strings.qualitySaver to strings.qualitySaverDetail
+                    }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surfaceContainer,
@@ -221,12 +308,12 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = option.label,
+                                    text = label,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = option.detail,
+                                    text = detail,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -241,16 +328,16 @@ fun SettingsScreen(
                 )
 
                 SettingsSwitchRow(
-                    title = "Auto-play Next Surah",
-                    subtitle = "Continue seamlessly through chapters",
+                    title = strings.autoPlayNext,
+                    subtitle = strings.autoPlayNextDesc,
                     checked = uiState.autoPlayNext,
                     onCheckedChange = onAutoPlayChange,
                     tag = "settings_autoplay_switch"
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 SettingsSwitchRow(
-                    title = "Gapless Transitions",
-                    subtitle = "Minimize pause between consecutive Surahs",
+                    title = strings.gaplessTransitions,
+                    subtitle = strings.gaplessTransitionsDesc,
                     checked = uiState.gaplessPlayback,
                     onCheckedChange = onGaplessChange,
                     tag = "settings_gapless_switch"
@@ -260,7 +347,7 @@ fun SettingsScreen(
 
         // Storage & History
         item {
-            SettingsGroupCard(title = "Downloads & History") {
+            SettingsGroupCard(title = strings.downloadsHistorySection) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -272,8 +359,8 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     SettingsSwitchRow(
-                        title = "Download over Wi-Fi Only",
-                        subtitle = "Conserve mobile data for large recitations",
+                        title = strings.wifiOnlyDownloads,
+                        subtitle = strings.wifiOnlyDownloadsDesc,
                         checked = uiState.wifiOnlyDownloads,
                         onCheckedChange = onWifiOnlyChange,
                         tag = "settings_wifi_switch",
@@ -301,12 +388,12 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Recently Played History",
+                                text = strings.recentHistory,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${uiState.recentlyPlayed.size} sessions recorded",
+                                text = "${uiState.recentlyPlayed.size} ${strings.sessionsRecorded}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -319,7 +406,7 @@ fun SettingsScreen(
                             .minimumInteractiveComponentSize()
                             .testTag("settings_clear_history_btn")
                     ) {
-                        Text("Clear", color = accents.gold)
+                        Text(strings.clearAction, color = accents.gold)
                     }
                 }
             }
@@ -341,17 +428,17 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column {
                         Text(
-                            text = "NOOR – Quran Audio Experience",
+                            text = "${strings.brandTitle} – ${strings.brandSubtitle}",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Version 1.0 • UI & Navigation Edition",
+                            text = strings.aboutVersion,
                             style = MaterialTheme.typography.bodySmall,
                             color = accents.gold
                         )
                         Text(
-                            text = "Dedicated exclusively to serene Quran audio listening.",
+                            text = strings.aboutTagline,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -9,9 +9,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.i18n.AppLanguage
+import com.example.i18n.EnglishNoorStrings
+import com.example.i18n.NoorStrings
+import com.example.i18n.stringsFor
 
 enum class NoorThemePreference {
     SYSTEM,
@@ -51,6 +56,7 @@ private val DarkNoorAccents = NoorAccentColors(
 )
 
 val LocalNoorAccents = staticCompositionLocalOf { LightNoorAccents }
+val LocalNoorStrings = staticCompositionLocalOf<NoorStrings> { EnglishNoorStrings }
 
 private val DarkColorScheme = darkColorScheme(
     primary = NoorEmeraldDark,
@@ -118,6 +124,7 @@ val NoorShapes = Shapes(
 @Composable
 fun NoorTheme(
     themePreference: NoorThemePreference = NoorThemePreference.SYSTEM,
+    language: AppLanguage = AppLanguage.ENGLISH,
     content: @Composable () -> Unit
 ) {
     val useDarkTheme = when (themePreference) {
@@ -128,11 +135,16 @@ fun NoorTheme(
 
     val colorScheme = if (useDarkTheme) DarkColorScheme else LightColorScheme
     val accents = if (useDarkTheme) DarkNoorAccents else LightNoorAccents
+    val strings = remember(language) { stringsFor(language) }
+    val typography = remember(language) { buildNoorTypography(isBengali = language == AppLanguage.BENGALI) }
 
-    CompositionLocalProvider(LocalNoorAccents provides accents) {
+    CompositionLocalProvider(
+        LocalNoorAccents provides accents,
+        LocalNoorStrings provides strings
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = NoorTypography,
+            typography = typography,
             shapes = NoorShapes,
             content = content
         )

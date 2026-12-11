@@ -20,13 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Forest
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Forest
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Settings
@@ -53,15 +53,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.i18n.NoorStrings
 import com.example.model.Surah
 import com.example.ui.components.AddToPlaylistBottomSheet
 import com.example.ui.components.MiniPlayerBar
@@ -75,10 +79,13 @@ import com.example.ui.screens.LibraryHubScreen
 import com.example.ui.screens.LibraryTab
 import com.example.ui.screens.PlaylistsContent
 import com.example.ui.screens.QariLibraryContent
+import com.example.ui.screens.QariProfileScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SoundscapeScreen
 import com.example.ui.screens.StandaloneHeaderScreen
 import com.example.ui.screens.SurahLibraryContent
 import com.example.ui.theme.LocalNoorAccents
+import com.example.ui.theme.LocalNoorStrings
 import com.example.ui.theme.NoorTheme
 import com.example.ui.theme.NoorThemePreference
 import com.example.viewmodel.NoorViewModel
@@ -86,27 +93,31 @@ import com.example.viewmodel.NoorViewModel
 object NoorRoutes {
     const val HOME = "home"
     const val LIBRARY = "library"
-    const val DOWNLOADS = "downloads"
+    const val SOUNDSCAPE = "soundscape"
     const val FAVORITES = "favorites"
     const val SETTINGS = "settings"
     const val QARI_LIBRARY = "qari_library"
+    const val QARI_PROFILE = "qari_profile/{qariId}"
     const val SURAH_LIBRARY = "surah_library"
     const val PLAYLISTS = "playlists"
+    const val DOWNLOADS = "downloads"
+
+    fun qariProfile(qariId: String) = "qari_profile/$qariId"
 }
 
 private data class NoorTopDestination(
     val route: String,
-    val label: String,
+    val labelProvider: (NoorStrings) -> String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 )
 
 private val topDestinations = listOf(
-    NoorTopDestination(NoorRoutes.HOME, "Home", Icons.Rounded.Home, Icons.Outlined.Home),
-    NoorTopDestination(NoorRoutes.LIBRARY, "Library", Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
-    NoorTopDestination(NoorRoutes.DOWNLOADS, "Downloads", Icons.Rounded.DownloadForOffline, Icons.Outlined.DownloadForOffline),
-    NoorTopDestination(NoorRoutes.FAVORITES, "Favorites", Icons.Rounded.Favorite, Icons.Outlined.FavoriteBorder),
-    NoorTopDestination(NoorRoutes.SETTINGS, "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings)
+    NoorTopDestination(NoorRoutes.HOME, { it.navHome }, Icons.Rounded.Home, Icons.Outlined.Home),
+    NoorTopDestination(NoorRoutes.LIBRARY, { it.navLibrary }, Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
+    NoorTopDestination(NoorRoutes.SOUNDSCAPE, { it.navSoundscape }, Icons.Rounded.Forest, Icons.Outlined.Forest),
+    NoorTopDestination(NoorRoutes.FAVORITES, { it.navFavorites }, Icons.Rounded.Favorite, Icons.Outlined.FavoriteBorder),
+    NoorTopDestination(NoorRoutes.SETTINGS, { it.navSettings }, Icons.Rounded.Settings, Icons.Outlined.Settings)
 )
 
 @Composable
@@ -115,7 +126,11 @@ fun NoorApp(
 ) {
     val uiState by noorViewModel.uiState.collectAsStateWithLifecycle()
 
-    NoorTheme(themePreference = uiState.themePreference) {
+    NoorTheme(
+        themePreference = uiState.themePreference,
+        language = uiState.language
+    ) {
+        val strings = LocalNoorStrings.current
         val navController = rememberNavController()
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentDestination = navBackStackEntry?.destination
@@ -164,7 +179,7 @@ fun NoorApp(
                         Column(modifier = Modifier.fillMaxWidth()) {
                             MiniPlayerBar(
                                 track = uiState.currentTrack,
-                                isPlaying = uiState.isPreviewActive,
+                                playbackStatus = uiState.playbackStatus,
                                 onOpenPlayer = { isPlayerExpanded = true },
                                 onTogglePlay = { noorViewModel.togglePlayPause() },
                                 onNext = { noorViewModel.skipNext() }
@@ -210,16 +225,16 @@ fun NoorApp(
                                     onOpenPlayer = { isPlayerExpanded = true },
                                     onNavigateToQaris = { navController.navigate(NoorRoutes.QARI_LIBRARY) },
                                     onNavigateToSurahs = { navController.navigate(NoorRoutes.SURAH_LIBRARY) },
-                                    onNavigateToDownloads = { navigateTopLevel(NoorRoutes.DOWNLOADS) },
+                                    onNavigateToDownloads = { navController.navigate(NoorRoutes.DOWNLOADS) },
                                     onNavigateToFavorites = { navigateTopLevel(NoorRoutes.FAVORITES) },
                                     onNavigateToPlaylists = { navController.navigate(NoorRoutes.PLAYLISTS) },
-                                    onSelectQari = { qari ->
-                                        noorViewModel.selectQariForListening(qari)
-                                        navController.navigate(NoorRoutes.SURAH_LIBRARY)
+                                    onNavigateToSoundscape = { navigateTopLevel(NoorRoutes.SOUNDSCAPE) },
+                                    onOpenQariProfile = { qari ->
+                                        navController.navigate(NoorRoutes.qariProfile(qari.id))
                                     },
                                     onToggleFavoriteQari = { noorViewModel.toggleFavoriteQari(it) },
                                     onPlaySurah = { surah ->
-                                        noorViewModel.selectTrack(surah)
+                                        noorViewModel.playSurah(surah)
                                         isPlayerExpanded = true
                                     },
                                     onToggleFavoriteSurah = { noorViewModel.toggleFavoriteSurah(it) },
@@ -241,13 +256,15 @@ fun NoorApp(
                                     uiState = uiState,
                                     initialTab = LibraryTab.SURAHS,
                                     onPlaySurah = { surah ->
-                                        noorViewModel.selectTrack(surah)
+                                        noorViewModel.playSurah(surah)
                                         isPlayerExpanded = true
                                     },
                                     onToggleFavoriteSurah = { noorViewModel.toggleFavoriteSurah(it) },
                                     onOpenPlaylistSheet = { playlistSheetSurah = it },
                                     onToggleDownloadPreview = { noorViewModel.toggleDownloadPreview(it) },
-                                    onSelectQari = { noorViewModel.selectQariForListening(it) },
+                                    onOpenQariProfile = { qari ->
+                                        navController.navigate(NoorRoutes.qariProfile(qari.id))
+                                    },
                                     onToggleFavoriteQari = { noorViewModel.toggleFavoriteQari(it) },
                                     onCreatePlaylist = { title, desc -> noorViewModel.createPlaylist(title, desc) },
                                     onDeletePlaylist = { noorViewModel.deletePlaylist(it) },
@@ -259,31 +276,55 @@ fun NoorApp(
 
                             composable(NoorRoutes.QARI_LIBRARY) {
                                 StandaloneHeaderScreen(
-                                    title = "Qari Library",
-                                    subtitle = "Select a reciter for your listening session",
+                                    title = strings.qariLibraryTitle,
+                                    subtitle = strings.featuredQarisSubtitle,
                                     onBack = { navController.popBackStack() }
                                 ) {
                                     QariLibraryContent(
                                         uiState = uiState,
-                                        onSelectQari = { qari ->
-                                            noorViewModel.selectQariForListening(qari)
-                                            navController.navigate(NoorRoutes.SURAH_LIBRARY)
+                                        onOpenQariProfile = { qari ->
+                                            navController.navigate(NoorRoutes.qariProfile(qari.id))
                                         },
                                         onToggleFavoriteQari = { noorViewModel.toggleFavoriteQari(it) }
                                     )
                                 }
                             }
 
+                            composable(
+                                route = NoorRoutes.QARI_PROFILE,
+                                arguments = listOf(navArgument("qariId") { type = NavType.StringType })
+                            ) { backStackEntry ->
+                                val qariId = backStackEntry.arguments?.getString("qariId")
+                                val qari = uiState.qaris.find { it.id == qariId } ?: uiState.qaris.first()
+                                QariProfileScreen(
+                                    qari = qari,
+                                    uiState = uiState,
+                                    onBack = { navController.popBackStack() },
+                                    onSelectAsCurrentQari = {
+                                        noorViewModel.selectQari(qari)
+                                        navController.navigate(NoorRoutes.SURAH_LIBRARY)
+                                    },
+                                    onToggleFavoriteQari = { noorViewModel.toggleFavoriteQari(qari.id) },
+                                    onPlaySurahWithQari = { surah ->
+                                        noorViewModel.playSurah(surah, qari)
+                                        isPlayerExpanded = true
+                                    },
+                                    onToggleFavoriteSurah = { noorViewModel.toggleFavoriteSurah(it) },
+                                    onOpenPlaylistSheet = { playlistSheetSurah = it },
+                                    onToggleDownloadPreview = { noorViewModel.toggleDownloadPreview(it, qari) }
+                                )
+                            }
+
                             composable(NoorRoutes.SURAH_LIBRARY) {
                                 StandaloneHeaderScreen(
-                                    title = "Surah Library",
-                                    subtitle = "Chapters of the Noble Quran (Audio)",
+                                    title = strings.surahLibraryTitle,
+                                    subtitle = strings.popularSurahsSubtitle,
                                     onBack = { navController.popBackStack() }
                                 ) {
                                     SurahLibraryContent(
                                         uiState = uiState,
                                         onPlaySurah = { surah ->
-                                            noorViewModel.selectTrack(surah)
+                                            noorViewModel.playSurah(surah)
                                             isPlayerExpanded = true
                                         },
                                         onToggleFavoriteSurah = { noorViewModel.toggleFavoriteSurah(it) },
@@ -296,14 +337,14 @@ fun NoorApp(
 
                             composable(NoorRoutes.PLAYLISTS) {
                                 StandaloneHeaderScreen(
-                                    title = "Playlists",
-                                    subtitle = "Curated Quran listening collections",
+                                    title = strings.playlistsTitle,
+                                    subtitle = strings.playlistsSubtitle,
                                     onBack = { navController.popBackStack() }
                                 ) {
                                     PlaylistsContent(
                                         uiState = uiState,
                                         onPlaySurah = { surah ->
-                                            noorViewModel.selectTrack(surah)
+                                            noorViewModel.playSurah(surah)
                                             isPlayerExpanded = true
                                         },
                                         onCreatePlaylist = { title, desc -> noorViewModel.createPlaylist(title, desc) },
@@ -316,12 +357,27 @@ fun NoorApp(
                             }
 
                             composable(NoorRoutes.DOWNLOADS) {
-                                DownloadsScreen(
+                                StandaloneHeaderScreen(
+                                    title = strings.downloadsTitle,
+                                    subtitle = strings.downloadsSubtitle,
+                                    onBack = { navController.popBackStack() }
+                                ) {
+                                    DownloadsScreen(
+                                        uiState = uiState,
+                                        onToggleItemStatus = { noorViewModel.toggleDownloadItemStatus(it) },
+                                        onRemoveItem = { noorViewModel.removeDownloadItem(it) },
+                                        onClearQueue = { noorViewModel.clearDownloadQueue() },
+                                        onBrowseLibrary = { navigateTopLevel(NoorRoutes.LIBRARY) }
+                                    )
+                                }
+                            }
+
+                            composable(NoorRoutes.SOUNDSCAPE) {
+                                SoundscapeScreen(
                                     uiState = uiState,
-                                    onToggleItemStatus = { noorViewModel.toggleDownloadItemStatus(it) },
-                                    onRemoveItem = { noorViewModel.removeDownloadItem(it) },
-                                    onClearQueue = { noorViewModel.clearDownloadQueue() },
-                                    onBrowseLibrary = { navigateTopLevel(NoorRoutes.LIBRARY) }
+                                    onToggleSound = { noorViewModel.toggleNatureSound(it) },
+                                    onVolumeChange = { id, vol -> noorViewModel.setNatureSoundVolume(id, vol) },
+                                    onStopAll = { noorViewModel.stopAllNatureSounds() }
                                 )
                             }
 
@@ -329,15 +385,14 @@ fun NoorApp(
                                 FavoritesScreen(
                                     uiState = uiState,
                                     onPlaySurah = { surah ->
-                                        noorViewModel.selectTrack(surah)
+                                        noorViewModel.playSurah(surah)
                                         isPlayerExpanded = true
                                     },
                                     onToggleFavoriteSurah = { noorViewModel.toggleFavoriteSurah(it) },
                                     onOpenPlaylistSheet = { playlistSheetSurah = it },
                                     onToggleDownloadPreview = { noorViewModel.toggleDownloadPreview(it) },
-                                    onSelectQari = { qari ->
-                                        noorViewModel.selectQariForListening(qari)
-                                        navController.navigate(NoorRoutes.SURAH_LIBRARY)
+                                    onOpenQariProfile = { qari ->
+                                        navController.navigate(NoorRoutes.qariProfile(qari.id))
                                     },
                                     onToggleFavoriteQari = { noorViewModel.toggleFavoriteQari(it) },
                                     onBrowseLibrary = { navigateTopLevel(NoorRoutes.LIBRARY) }
@@ -347,6 +402,7 @@ fun NoorApp(
                             composable(NoorRoutes.SETTINGS) {
                                 SettingsScreen(
                                     uiState = uiState,
+                                    onLanguageChange = { noorViewModel.setLanguage(it) },
                                     onThemeChange = { noorViewModel.setThemePreference(it) },
                                     onAudioQualityChange = { noorViewModel.setAudioQuality(it) },
                                     onAutoPlayChange = { noorViewModel.setAutoPlayNext(it) },
@@ -361,7 +417,7 @@ fun NoorApp(
                         if (useNavigationRail && !isPlayerExpanded) {
                             MiniPlayerBar(
                                 track = uiState.currentTrack,
-                                isPlaying = uiState.isPreviewActive,
+                                playbackStatus = uiState.playbackStatus,
                                 onOpenPlayer = { isPlayerExpanded = true },
                                 onTogglePlay = { noorViewModel.togglePlayPause() },
                                 onNext = { noorViewModel.skipNext() },
@@ -375,7 +431,7 @@ fun NoorApp(
                 }
             }
 
-            // Full-Screen Audio Player Overlay with smooth spring/slide transition
+            // Full-Screen Audio Player Overlay
             AnimatedVisibility(
                 visible = isPlayerExpanded,
                 enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
@@ -385,9 +441,11 @@ fun NoorApp(
                     uiState = uiState,
                     onCollapse = { isPlayerExpanded = false },
                     onTogglePlayPause = { noorViewModel.togglePlayPause() },
+                    onRetryAudio = { noorViewModel.retryCurrentAudio() },
                     onPrevious = { noorViewModel.skipPrevious() },
                     onNext = { noorViewModel.skipNext() },
                     onSeek = { noorViewModel.seekTo(it) },
+                    onVolumeChange = { noorViewModel.setVolume(it) },
                     onSpeedChange = { noorViewModel.setPlaybackSpeed(it) },
                     onCycleRepeat = { noorViewModel.cycleRepeatMode() },
                     onSelectSleepTimer = { noorViewModel.setSleepTimer(it) },
@@ -430,6 +488,7 @@ private fun NoorBottomBar(
     onNavigate: (String) -> Unit
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 4.dp,
@@ -437,25 +496,28 @@ private fun NoorBottomBar(
         modifier = Modifier.testTag("bottom_navigation_bar")
     ) {
         topDestinations.forEach { destination ->
+            val label = destination.labelProvider(strings)
             val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true ||
-                (destination.route == NoorRoutes.LIBRARY && currentDestination?.route in setOf(
-                    NoorRoutes.QARI_LIBRARY,
-                    NoorRoutes.SURAH_LIBRARY,
-                    NoorRoutes.PLAYLISTS
-                ))
+                (destination.route == NoorRoutes.LIBRARY && currentDestination?.route?.let { route ->
+                    route == NoorRoutes.QARI_LIBRARY ||
+                        route == NoorRoutes.SURAH_LIBRARY ||
+                        route == NoorRoutes.PLAYLISTS ||
+                        route.startsWith("qari_profile")
+                } == true)
             NavigationBarItem(
                 selected = selected,
                 onClick = { onNavigate(destination.route) },
                 icon = {
                     Icon(
                         imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                        contentDescription = destination.label
+                        contentDescription = label
                     )
                 },
                 label = {
                     Text(
-                        text = destination.label,
-                        maxLines = 1
+                        text = label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
@@ -477,6 +539,7 @@ private fun NoorNavRail(
     onNavigate: (String) -> Unit
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 2.dp
@@ -495,22 +558,24 @@ private fun NoorNavRail(
         ) {
             Spacer(modifier = Modifier.weight(0.2f))
             topDestinations.forEach { destination ->
+                val label = destination.labelProvider(strings)
                 val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true ||
-                    (destination.route == NoorRoutes.LIBRARY && currentDestination?.route in setOf(
-                        NoorRoutes.QARI_LIBRARY,
-                        NoorRoutes.SURAH_LIBRARY,
-                        NoorRoutes.PLAYLISTS
-                    ))
+                    (destination.route == NoorRoutes.LIBRARY && currentDestination?.route?.let { route ->
+                        route == NoorRoutes.QARI_LIBRARY ||
+                            route == NoorRoutes.SURAH_LIBRARY ||
+                            route == NoorRoutes.PLAYLISTS ||
+                            route.startsWith("qari_profile")
+                    } == true)
                 NavigationRailItem(
                     selected = selected,
                     onClick = { onNavigate(destination.route) },
                     icon = {
                         Icon(
                             imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                            contentDescription = destination.label
+                            contentDescription = label
                         )
                     },
-                    label = { Text(destination.label) },
+                    label = { Text(label, maxLines = 1) },
                     colors = NavigationRailItemDefaults.colors(
                         selectedIconColor = accents.gold,
                         selectedTextColor = MaterialTheme.colorScheme.primary,

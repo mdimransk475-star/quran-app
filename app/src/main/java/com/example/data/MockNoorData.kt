@@ -4,6 +4,8 @@ import com.example.R
 import com.example.model.AudioTrack
 import com.example.model.DownloadPreviewItem
 import com.example.model.DownloadPreviewStatus
+import com.example.model.NatureSoundId
+import com.example.model.NatureSoundState
 import com.example.model.Playlist
 import com.example.model.Qari
 import com.example.model.RecitationStyle
@@ -21,6 +23,8 @@ object MockNoorData {
             bio = "Renowned for melodic clarity, balanced pacing, and deeply moving tonal resonance.",
             surahCount = 114,
             artworkRes = R.drawable.img_player_art_emerald,
+            photoUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/%D0%9C%D0%B8%D1%88%D0%B0%D1%80%D0%B8_%D0%A0%D0%B0%D1%88%D0%B8%D0%B4.jpg?width=480",
+            audioBaseUrl = "https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee",
             isFeatured = true
         ),
         Qari(
@@ -31,6 +35,8 @@ object MockNoorData {
             bio = "Imam of Masjid al-Haram known for serene, composed, and reassuring midnight recitations.",
             surahCount = 114,
             artworkRes = R.drawable.img_art_night,
+            photoUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/Maher_Al_Mueaqly.jpg?width=480",
+            audioBaseUrl = "https://download.quranicaudio.com/quran/maher_almu3aiqly",
             isFeatured = true
         ),
         Qari(
@@ -41,6 +47,8 @@ object MockNoorData {
             bio = "Celebrated for expressive, soaring cadence and deeply reflective Taraweeh recitations.",
             surahCount = 114,
             artworkRes = R.drawable.img_art_dawn,
+            photoUrl = null, // No verified Wikimedia Commons portrait available; uses elegant monogram placeholder
+            audioBaseUrl = "https://download.quranicaudio.com/quran/yasser_ad-dussary",
             isFeatured = true
         ),
         Qari(
@@ -51,6 +59,8 @@ object MockNoorData {
             bio = "Master of classical Egyptian Tajweed artistry with unforgettable breath control and depth.",
             surahCount = 114,
             artworkRes = R.drawable.img_player_art_emerald,
+            photoUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/Abdul_Basit_Abd_us-Samad.jpg?width=480",
+            audioBaseUrl = "https://download.quranicaudio.com/quran/abdul_basit_mujawwad",
             isFeatured = true
         ),
         Qari(
@@ -61,6 +71,8 @@ object MockNoorData {
             bio = "Benchmark voice of measured Murattal precision and timeless classical Tajweed discipline.",
             surahCount = 114,
             artworkRes = R.drawable.img_art_dawn,
+            photoUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/Hussary.jpg?width=480",
+            audioBaseUrl = "https://download.quranicaudio.com/quran/hussary",
             isFeatured = false
         ),
         Qari(
@@ -71,6 +83,8 @@ object MockNoorData {
             bio = "Gentle, flowing recitation style favored for daily study, commute, and calm reflection.",
             surahCount = 114,
             artworkRes = R.drawable.img_art_night,
+            photoUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/Saad_al_Ghamdi.jpg?width=480",
+            audioBaseUrl = "https://download.quranicaudio.com/quran/saad_al-ghaamidi",
             isFeatured = false
         ),
         Qari(
@@ -81,6 +95,8 @@ object MockNoorData {
             bio = "Iconic voice of Makkah's Grand Mosque with commanding, devotional poise.",
             surahCount = 114,
             artworkRes = R.drawable.img_player_art_emerald,
+            photoUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/Abdul-Rahman_Al-Sudais_(Cropped,_2011).jpg?width=480",
+            audioBaseUrl = "https://download.quranicaudio.com/quran/abdurrahmaan_as-sudais",
             isFeatured = false
         ),
         Qari(
@@ -91,6 +107,8 @@ object MockNoorData {
             bio = "Deeply spiritual, contemplative recitation revered across generations for soulful humility.",
             surahCount = 114,
             artworkRes = R.drawable.img_art_night,
+            photoUrl = null, // No verified Wikimedia Commons portrait available; uses elegant monogram placeholder
+            audioBaseUrl = "https://download.quranicaudio.com/quran/muhammad_siddeeq_al-minshaawee",
             isFeatured = false
         )
     )
@@ -148,10 +166,10 @@ object MockNoorData {
     )
 
     val initialRecentTracks: List<AudioTrack> = listOf(
-        AudioTrack(surah = surahs[4], qari = qaris[0], progressSeconds = 742), // Al-Kahf
-        AudioTrack(surah = surahs[9], qari = qaris[1], progressSeconds = 215), // Ar-Rahman
-        AudioTrack(surah = surahs[11], qari = qaris[2], progressSeconds = 180), // Al-Mulk
-        AudioTrack(surah = surahs[15], qari = qaris[0], progressSeconds = 40) // Ad-Duhaa
+        AudioTrack(surah = surahs[0], qari = qaris[0], progressSeconds = 0),
+        AudioTrack(surah = surahs[9], qari = qaris[1], progressSeconds = 0),
+        AudioTrack(surah = surahs[11], qari = qaris[2], progressSeconds = 0),
+        AudioTrack(surah = surahs[15], qari = qaris[0], progressSeconds = 0)
     )
 
     val initialDownloadPreviewItems: List<DownloadPreviewItem> = listOf(
@@ -168,13 +186,9 @@ object MockNoorData {
             qari = qaris[1],
             estimatedSizeMb = 11.2,
             status = DownloadPreviewStatus.PREVIEW_PAUSED
-        ),
-        DownloadPreviewItem(
-            id = "dl_3",
-            surah = surahs[11],
-            qari = qaris[2],
-            estimatedSizeMb = 8.6,
-            status = DownloadPreviewStatus.PREVIEW_QUEUED
         )
     )
+
+    val initialNatureSounds: List<NatureSoundState> =
+        NatureSoundId.entries.map { NatureSoundState(id = it, isPlaying = false, volume = 0.65f) }
 }

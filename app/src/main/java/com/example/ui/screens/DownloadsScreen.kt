@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,16 +34,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.DownloadPreviewItem
 import com.example.model.DownloadPreviewStatus
 import com.example.model.formatDuration
 import com.example.ui.components.NoorEmptyState
+import com.example.ui.components.QariPortraitImage
 import com.example.ui.theme.LocalNoorAccents
+import com.example.ui.theme.LocalNoorStrings
 import com.example.viewmodel.NoorUiState
 
 @Composable
@@ -57,6 +56,7 @@ fun DownloadsScreen(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
     val totalEstimatedMb = uiState.downloadItems.sumOf { it.estimatedSizeMb }
 
     LazyColumn(
@@ -74,12 +74,12 @@ fun DownloadsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Downloads",
+                        text = strings.downloadsTitle,
                         style = MaterialTheme.typography.displaySmall,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Offline audio manager (UI preview)",
+                        text = strings.downloadsSubtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -91,13 +91,12 @@ fun DownloadsScreen(
                             .minimumInteractiveComponentSize()
                             .testTag("downloads_clear_all_btn")
                     ) {
-                        Text("Clear Queue", color = accents.gold)
+                        Text(strings.clearQueue, color = accents.gold)
                     }
                 }
             }
         }
 
-        // Honest preview disclaimer card
         item {
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -116,7 +115,7 @@ fun DownloadsScreen(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "Audio downloads are not active in this UI preview. Items shown below represent your queued preview list.",
+                        text = strings.downloadsNotice,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -124,7 +123,6 @@ fun DownloadsScreen(
             }
         }
 
-        // Storage Summary Card
         item {
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -139,7 +137,7 @@ fun DownloadsScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Estimated Queue Size",
+                            text = strings.estimatedQueueSize,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -155,7 +153,7 @@ fun DownloadsScreen(
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
-                            text = if (uiState.wifiOnlyDownloads) "Wi-Fi Only" else "Wi-Fi & Mobile",
+                            text = if (uiState.wifiOnlyDownloads) strings.wifiOnlyBadge else strings.wifiMobileBadge,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -169,9 +167,9 @@ fun DownloadsScreen(
             item {
                 NoorEmptyState(
                     icon = Icons.Rounded.DownloadForOffline,
-                    title = "Download Queue is Empty",
-                    description = "Tap the download icon on any Surah in the library to preview adding it to your offline queue.",
-                    actionLabel = "Browse Surah Library",
+                    title = strings.downloadQueueEmpty,
+                    description = strings.downloadQueueEmptyDesc,
+                    actionLabel = strings.browseSurahLibrary,
                     onActionClick = onBrowseLibrary
                 )
             }
@@ -194,6 +192,13 @@ private fun DownloadPreviewCard(
     onRemove: () -> Unit
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
+    val statusText = when (item.status) {
+        DownloadPreviewStatus.PREVIEW_QUEUED -> strings.statusQueued
+        DownloadPreviewStatus.PREVIEW_PAUSED -> strings.statusPaused
+        DownloadPreviewStatus.NOT_DOWNLOADED -> strings.statusNotDownloaded
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -208,10 +213,8 @@ private fun DownloadPreviewCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = item.surah.artworkRes),
-                contentDescription = item.surah.name,
-                contentScale = ContentScale.Crop,
+            QariPortraitImage(
+                qari = item.qari,
                 modifier = Modifier
                     .size(52.dp)
                     .clip(RoundedCornerShape(12.dp))
@@ -239,7 +242,7 @@ private fun DownloadPreviewCard(
                         color = accents.goldContainer
                     ) {
                         Text(
-                            text = item.status.label,
+                            text = statusText,
                             style = MaterialTheme.typography.labelMedium,
                             color = accents.onGoldContainer,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -265,7 +268,7 @@ private fun DownloadPreviewCard(
                     } else {
                         Icons.Rounded.PlayCircleOutline
                     },
-                    contentDescription = "Toggle preview queue status",
+                    contentDescription = statusText,
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -277,7 +280,7 @@ private fun DownloadPreviewCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Remove from queue",
+                    contentDescription = "Remove",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

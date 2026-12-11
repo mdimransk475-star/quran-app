@@ -2,9 +2,9 @@ package com.example.model
 
 import androidx.annotation.DrawableRes
 
-enum class RevelationType(val label: String) {
-    MAKKI("Makki"),
-    MADANI("Madani")
+enum class RevelationType {
+    MAKKI,
+    MADANI
 }
 
 enum class RecitationStyle(val label: String) {
@@ -14,32 +14,55 @@ enum class RecitationStyle(val label: String) {
     CLASSIC("Classic")
 }
 
-enum class RepeatMode(val label: String) {
-    OFF("Repeat Off"),
-    ONE("Repeat One"),
-    ALL("Repeat All")
+enum class RepeatMode {
+    OFF,
+    ONE,
+    ALL
 }
 
-enum class SleepTimerOption(val label: String, val minutes: Int?) {
-    OFF("Off", null),
-    MIN_15("15 minutes", 15),
-    MIN_30("30 minutes", 30),
-    MIN_45("45 minutes", 45),
-    MIN_60("60 minutes", 60),
-    END_OF_SURAH("End of Surah", -1)
+enum class PlaybackStatus {
+    IDLE,
+    LOADING,
+    PLAYING,
+    PAUSED,
+    ERROR
 }
 
-enum class AudioQualityOption(val label: String, val detail: String) {
-    HIGH("High Quality", "192 kbps • Studio clarity"),
-    STANDARD("Standard", "128 kbps • Balanced"),
-    SAVER("Data Saver", "64 kbps • Lightweight")
+enum class SleepTimerOption(val minutes: Int?) {
+    OFF(null),
+    MIN_15(15),
+    MIN_30(30),
+    MIN_45(45),
+    MIN_60(60),
+    END_OF_SURAH(-1)
 }
 
-enum class DownloadPreviewStatus(val label: String) {
-    PREVIEW_QUEUED("Preview Queued • Audio pending"),
-    PREVIEW_PAUSED("Preview Paused"),
-    NOT_DOWNLOADED("Not Downloaded")
+enum class AudioQualityOption {
+    HIGH,
+    STANDARD,
+    SAVER
 }
+
+enum class DownloadPreviewStatus {
+    PREVIEW_QUEUED,
+    PREVIEW_PAUSED,
+    NOT_DOWNLOADED
+}
+
+enum class NatureSoundId {
+    BIRDS,
+    WATER,
+    RAIN,
+    WIND,
+    DUCKS,
+    FOREST
+}
+
+data class NatureSoundState(
+    val id: NatureSoundId,
+    val isPlaying: Boolean = false,
+    val volume: Float = 0.65f
+)
 
 data class Qari(
     val id: String,
@@ -49,8 +72,22 @@ data class Qari(
     val bio: String,
     val surahCount: Int,
     @DrawableRes val artworkRes: Int,
+    val photoUrl: String?,
+    val audioBaseUrl: String,
     val isFeatured: Boolean = false
-)
+) {
+    fun streamUrlFor(surahNumber: Int): String {
+        val padded = surahNumber.coerceIn(1, 114).toString().padStart(3, '0')
+        return "$audioBaseUrl/$padded.mp3"
+    }
+
+    val initials: String
+        get() = name
+            .split(" ")
+            .filter { it.isNotBlank() }
+            .take(2)
+            .joinToString("") { it.first().uppercaseChar().toString() }
+}
 
 data class Surah(
     val number: Int,

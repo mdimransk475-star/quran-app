@@ -30,12 +30,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.model.PlaybackStatus
 import com.example.model.Qari
 import com.example.model.Surah
 import com.example.ui.components.NoorEmptyState
 import com.example.ui.components.QariCard
 import com.example.ui.components.SurahListCard
 import com.example.ui.theme.LocalNoorAccents
+import com.example.ui.theme.LocalNoorStrings
 import com.example.viewmodel.NoorUiState
 
 @Composable
@@ -45,15 +47,20 @@ fun FavoritesScreen(
     onToggleFavoriteSurah: (Int) -> Unit,
     onOpenPlaylistSheet: (Surah) -> Unit,
     onToggleDownloadPreview: (Surah) -> Unit,
-    onSelectQari: (Qari) -> Unit,
+    onOpenQariProfile: (Qari) -> Unit,
     onToggleFavoriteQari: (String) -> Unit,
     onBrowseLibrary: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val accents = LocalNoorAccents.current
-    val favSurahs = uiState.surahs.filter { uiState.favoriteSurahNumbers.contains(it.number) }
-    val favQaris = uiState.qaris.filter { uiState.favoriteQariIds.contains(it.id) }
+    val strings = LocalNoorStrings.current
+    val favSurahs = remember(uiState.surahs, uiState.favoriteSurahNumbers) {
+        uiState.surahs.filter { uiState.favoriteSurahNumbers.contains(it.number) }
+    }
+    val favQaris = remember(uiState.qaris, uiState.favoriteQariIds) {
+        uiState.qaris.filter { uiState.favoriteQariIds.contains(it.id) }
+    }
 
     Column(
         modifier = modifier
@@ -62,12 +69,12 @@ fun FavoritesScreen(
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
             Text(
-                text = "Favorites",
+                text = strings.favoritesTitle,
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Your cherished Surahs and preferred reciters",
+                text = strings.favoritesSubtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -87,13 +94,13 @@ fun FavoritesScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("Surahs (${favSurahs.size})") },
+                text = { Text("${strings.tabSurahs} (${favSurahs.size})") },
                 modifier = Modifier.testTag("favorites_tab_surahs")
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("Qaris (${favQaris.size})") },
+                text = { Text("${strings.tabQaris} (${favQaris.size})") },
                 modifier = Modifier.testTag("favorites_tab_qaris")
             )
         }
@@ -103,9 +110,9 @@ fun FavoritesScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     NoorEmptyState(
                         icon = Icons.Rounded.FavoriteBorder,
-                        title = "No Favorite Surahs",
-                        description = "Tap the heart icon on any Surah to keep it close for quick reflection.",
-                        actionLabel = "Explore Surahs",
+                        title = strings.noFavSurahs,
+                        description = strings.noFavSurahsDesc,
+                        actionLabel = strings.exploreSurahs,
                         onActionClick = onBrowseLibrary
                     )
                 }
@@ -121,7 +128,8 @@ fun FavoritesScreen(
                             surah = surah,
                             qariName = uiState.currentTrack.qari.name,
                             isActive = isCurrent,
-                            isPlaying = isCurrent && uiState.isPreviewActive,
+                            isPlaying = isCurrent && uiState.playbackStatus == PlaybackStatus.PLAYING,
+                            isBuffering = isCurrent && uiState.playbackStatus == PlaybackStatus.LOADING,
                             isFavorite = true,
                             isQueuedForDownload = isQueued,
                             onPlayClick = { onPlaySurah(surah) },
@@ -137,9 +145,9 @@ fun FavoritesScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     NoorEmptyState(
                         icon = Icons.Rounded.PersonOutline,
-                        title = "No Favorite Qaris",
-                        description = "Save your preferred Quran reciters to access their voice effortlessly.",
-                        actionLabel = "Browse Qaris",
+                        title = strings.noFavQaris,
+                        description = strings.noFavQarisDesc,
+                        actionLabel = strings.browseQaris,
                         onActionClick = onBrowseLibrary
                     )
                 }
@@ -157,7 +165,7 @@ fun FavoritesScreen(
                                 qari = qari,
                                 isFavorite = true,
                                 isSelected = uiState.currentTrack.qari.id == qari.id,
-                                onClick = { onSelectQari(qari) },
+                                onClick = { onOpenQariProfile(qari) },
                                 onFavoriteClick = { onToggleFavoriteQari(qari.id) }
                             )
                         }

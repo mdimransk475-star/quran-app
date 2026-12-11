@@ -1,11 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,15 +26,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.VolumeMute
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.SkipNext
@@ -47,11 +46,13 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -59,25 +60,30 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.model.PlaybackStatus
+import com.example.model.Qari
 import com.example.model.RepeatMode
+import com.example.model.RevelationType
 import com.example.model.SleepTimerOption
 import com.example.model.formatDuration
+import com.example.ui.components.QariPortraitImage
 import com.example.ui.theme.LocalNoorAccents
+import com.example.ui.theme.LocalNoorStrings
 import com.example.viewmodel.NoorUiState
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,9 +91,11 @@ fun AudioPlayerScreen(
     uiState: NoorUiState,
     onCollapse: () -> Unit,
     onTogglePlayPause: () -> Unit,
+    onRetryAudio: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onSeek: (Int) -> Unit,
+    onVolumeChange: (Float) -> Unit,
     onSpeedChange: (Float) -> Unit,
     onCycleRepeat: () -> Unit,
     onSelectSleepTimer: (SleepTimerOption) -> Unit,
@@ -97,6 +105,7 @@ fun AudioPlayerScreen(
     modifier: Modifier = Modifier
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
     val track = uiState.currentTrack
     val isFavorite = uiState.favoriteSurahNumbers.contains(track.surah.number)
     val isQueuedDownload = uiState.downloadItems.any {
@@ -106,11 +115,13 @@ fun AudioPlayerScreen(
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showTimerSheet by remember { mutableStateOf(false) }
 
-    val artworkScale by animateFloatAsState(
-        targetValue = if (uiState.isPreviewActive) 1.0f else 0.94f,
-        animationSpec = spring(dampingRatio = 0.7f),
-        label = "artwork_scale"
-    )
+    val statusBadgeText = when (uiState.playbackStatus) {
+        PlaybackStatus.LOADING -> strings.stateBuffering
+        PlaybackStatus.PLAYING -> strings.statePlaying
+        PlaybackStatus.PAUSED -> strings.statePaused
+        PlaybackStatus.ERROR -> strings.stateError
+        PlaybackStatus.IDLE -> strings.stateReady
+    }
 
     Box(
         modifier = modifier
@@ -149,7 +160,7 @@ fun AudioPlayerScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Minimize player",
+                        contentDescription = "Minimize",
                         tint = accents.onEmeraldCard,
                         modifier = Modifier.size(30.dp)
                     )
@@ -157,23 +168,27 @@ fun AudioPlayerScreen(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "NOW PLAYING",
+                        text = strings.nowPlaying,
                         style = MaterialTheme.typography.labelMedium,
                         color = accents.gold
                     )
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = accents.gold.copy(alpha = 0.16f),
+                        color = if (uiState.playbackStatus == PlaybackStatus.ERROR) {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
+                        } else {
+                            accents.gold.copy(alpha = 0.16f)
+                        },
                         modifier = Modifier.padding(top = 3.dp)
                     ) {
                         Text(
-                            text = if (uiState.isPreviewActive) {
-                                "UI Preview • Streaming pending"
+                            text = statusBadgeText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (uiState.playbackStatus == PlaybackStatus.ERROR) {
+                                MaterialTheme.colorScheme.error
                             } else {
-                                "Audio Preview Ready"
+                                accents.gold
                             },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = accents.gold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
@@ -188,7 +203,7 @@ fun AudioPlayerScreen(
                     ) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = "Toggle Favorite",
+                            contentDescription = strings.favoritesTitle,
                             tint = if (isFavorite) accents.gold else accents.onEmeraldCard
                         )
                     }
@@ -200,14 +215,14 @@ fun AudioPlayerScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                            contentDescription = "Add to Playlist",
+                            contentDescription = strings.addToPlaylist,
                             tint = accents.onEmeraldCard
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val isWide = maxWidth >= 700.dp
@@ -222,12 +237,10 @@ fun AudioPlayerScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         PlayerArtworkBox(
-                            artworkRes = track.surah.artworkRes,
-                            surahName = track.surah.name,
-                            scale = artworkScale,
+                            qari = track.qari,
                             modifier = Modifier
                                 .weight(1f)
-                                .widthIn(max = 340.dp)
+                                .widthIn(max = 320.dp)
                         )
                         Column(
                             modifier = Modifier.weight(1.2f),
@@ -237,9 +250,11 @@ fun AudioPlayerScreen(
                                 uiState = uiState,
                                 isQueuedDownload = isQueuedDownload,
                                 onTogglePlayPause = onTogglePlayPause,
+                                onRetryAudio = onRetryAudio,
                                 onPrevious = onPrevious,
                                 onNext = onNext,
                                 onSeek = onSeek,
+                                onVolumeChange = onVolumeChange,
                                 onCycleRepeat = onCycleRepeat,
                                 onToggleDownload = onToggleDownload,
                                 onOpenSpeedSheet = { showSpeedSheet = true },
@@ -256,21 +271,21 @@ fun AudioPlayerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         PlayerArtworkBox(
-                            artworkRes = track.surah.artworkRes,
-                            surahName = track.surah.name,
-                            scale = artworkScale,
+                            qari = track.qari,
                             modifier = Modifier
-                                .fillMaxWidth(0.82f)
-                                .widthIn(max = 320.dp)
+                                .fillMaxWidth(0.74f)
+                                .widthIn(max = 280.dp)
                         )
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(20.dp))
                         PlayerControlsSection(
                             uiState = uiState,
                             isQueuedDownload = isQueuedDownload,
                             onTogglePlayPause = onTogglePlayPause,
+                            onRetryAudio = onRetryAudio,
                             onPrevious = onPrevious,
                             onNext = onNext,
                             onSeek = onSeek,
+                            onVolumeChange = onVolumeChange,
                             onCycleRepeat = onCycleRepeat,
                             onToggleDownload = onToggleDownload,
                             onOpenSpeedSheet = { showSpeedSheet = true },
@@ -294,7 +309,7 @@ fun AudioPlayerScreen(
                     .padding(bottom = 28.dp)
             ) {
                 Text(
-                    text = "Playback Speed",
+                    text = strings.playbackSpeed,
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -319,14 +334,14 @@ fun AudioPlayerScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${speed}x" + if (speed == 1.0f) " (Normal)" else "",
+                                text = "${speed}x" + if (speed == 1.0f) " ${strings.normalSpeedSuffix}" else "",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             if (selected) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = null,
                                     tint = accents.gold
                                 )
                             }
@@ -349,18 +364,26 @@ fun AudioPlayerScreen(
                     .padding(bottom = 28.dp)
             ) {
                 Text(
-                    text = "Sleep Timer",
+                    text = strings.sleepTimer,
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Automatically pause listening after the selected time",
+                    text = strings.sleepTimerDesc,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 SleepTimerOption.entries.forEach { option ->
                     val selected = uiState.sleepTimer == option
+                    val optionLabel = when (option) {
+                        SleepTimerOption.OFF -> strings.sleepOff
+                        SleepTimerOption.MIN_15 -> strings.sleep15Min
+                        SleepTimerOption.MIN_30 -> strings.sleep30Min
+                        SleepTimerOption.MIN_45 -> strings.sleep45Min
+                        SleepTimerOption.MIN_60 -> strings.sleep60Min
+                        SleepTimerOption.END_OF_SURAH -> strings.sleepEndOfSurah
+                    }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
@@ -379,14 +402,14 @@ fun AudioPlayerScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = option.label,
+                                text = optionLabel,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             if (selected) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = null,
                                     tint = accents.gold
                                 )
                             }
@@ -400,24 +423,18 @@ fun AudioPlayerScreen(
 
 @Composable
 private fun PlayerArtworkBox(
-    artworkRes: Int,
-    surahName: String,
-    scale: Float,
+    qari: Qari,
     modifier: Modifier = Modifier
 ) {
     val accents = LocalNoorAccents.current
     Surface(
-        modifier = modifier
-            .aspectRatio(1f)
-            .scale(scale),
-        shape = RoundedCornerShape(32.dp),
+        modifier = modifier.aspectRatio(1f),
+        shape = RoundedCornerShape(30.dp),
         border = BorderStroke(1.5.dp, accents.gold.copy(alpha = 0.55f)),
-        shadowElevation = 14.dp
+        shadowElevation = 10.dp
     ) {
-        Image(
-            painter = painterResource(id = artworkRes),
-            contentDescription = "$surahName cover artwork",
-            contentScale = ContentScale.Crop,
+        QariPortraitImage(
+            qari = qari,
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -428,16 +445,64 @@ private fun PlayerControlsSection(
     uiState: NoorUiState,
     isQueuedDownload: Boolean,
     onTogglePlayPause: () -> Unit,
+    onRetryAudio: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onSeek: (Int) -> Unit,
+    onVolumeChange: (Float) -> Unit,
     onCycleRepeat: () -> Unit,
     onToggleDownload: () -> Unit,
     onOpenSpeedSheet: () -> Unit,
     onOpenTimerSheet: () -> Unit
 ) {
     val accents = LocalNoorAccents.current
+    val strings = LocalNoorStrings.current
     val track = uiState.currentTrack
+    val revLabel = if (track.surah.revelationType == RevelationType.MAKKI) strings.makki else strings.madani
+
+    var isSeeking by remember { mutableStateOf(false) }
+    var sliderDragSeconds by remember { mutableFloatStateOf(0f) }
+
+    val displayedProgress = if (isSeeking) sliderDragSeconds else track.progressSeconds.toFloat()
+
+    // Error Banner if audio stream fails
+    if (uiState.playbackStatus == PlaybackStatus.ERROR) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.errorContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp)
+                .testTag("player_error_banner")
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ErrorOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = strings.audioErrorHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                    onClick = onRetryAudio,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag("player_retry_btn")
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(strings.retryPlayback)
+                }
+            }
+        }
+    }
 
     // Surah & Qari Details
     Surface(
@@ -445,13 +510,13 @@ private fun PlayerControlsSection(
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
     ) {
         Text(
-            text = "Surah ${track.surah.number.toString().padStart(3, '0')} • ${track.surah.revelationType.label} • ${track.surah.versesCount} verses",
+            text = "${track.surah.number.toString().padStart(3, '0')} • $revLabel • ${track.surah.versesCount} ${strings.versesWord}",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
-    Spacer(modifier = Modifier.height(10.dp))
+    Spacer(modifier = Modifier.height(8.dp))
     Text(
         text = track.surah.name,
         style = MaterialTheme.typography.displaySmall,
@@ -476,12 +541,19 @@ private fun PlayerControlsSection(
         overflow = TextOverflow.Ellipsis
     )
 
-    Spacer(modifier = Modifier.height(20.dp))
+    Spacer(modifier = Modifier.height(14.dp))
 
     // Seek Bar
     Slider(
-        value = track.progressSeconds.toFloat(),
-        onValueChange = { onSeek(it.toInt()) },
+        value = displayedProgress.coerceIn(0f, track.surah.durationSeconds.coerceAtLeast(1).toFloat()),
+        onValueChange = {
+            isSeeking = true
+            sliderDragSeconds = it
+        },
+        onValueChangeFinished = {
+            isSeeking = false
+            onSeek(sliderDragSeconds.toInt())
+        },
         valueRange = 0f..track.surah.durationSeconds.coerceAtLeast(1).toFloat(),
         colors = SliderDefaults.colors(
             thumbColor = accents.gold,
@@ -497,7 +569,7 @@ private fun PlayerControlsSection(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = formatDuration(track.progressSeconds),
+            text = formatDuration(displayedProgress.toInt()),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -508,7 +580,7 @@ private fun PlayerControlsSection(
         )
     }
 
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(12.dp))
 
     // Primary Transport Controls
     Row(
@@ -522,9 +594,14 @@ private fun PlayerControlsSection(
                 .minimumInteractiveComponentSize()
                 .testTag("player_repeat_btn")
         ) {
+            val repeatLabel = when (uiState.repeatMode) {
+                RepeatMode.OFF -> strings.repeatOff
+                RepeatMode.ALL -> strings.repeatAll
+                RepeatMode.ONE -> strings.repeatOne
+            }
             Icon(
                 imageVector = if (uiState.repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                contentDescription = uiState.repeatMode.label,
+                contentDescription = repeatLabel,
                 tint = if (uiState.repeatMode == RepeatMode.OFF) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
@@ -541,7 +618,7 @@ private fun PlayerControlsSection(
         ) {
             Icon(
                 imageVector = Icons.Rounded.SkipPrevious,
-                contentDescription = "Previous Surah",
+                contentDescription = "Previous",
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(34.dp)
             )
@@ -555,16 +632,32 @@ private fun PlayerControlsSection(
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ),
             contentPadding = PaddingValues(0.dp),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
             modifier = Modifier
                 .size(72.dp)
                 .testTag("player_play_pause_btn")
         ) {
-            Icon(
-                imageVector = if (uiState.isPreviewActive) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (uiState.isPreviewActive) "Pause preview" else "Play preview",
-                modifier = Modifier.size(36.dp)
-            )
+            if (uiState.playbackStatus == PlaybackStatus.LOADING) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(30.dp),
+                    strokeWidth = 3.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            } else {
+                Icon(
+                    imageVector = if (uiState.playbackStatus == PlaybackStatus.PLAYING) {
+                        Icons.Rounded.Pause
+                    } else {
+                        Icons.Rounded.PlayArrow
+                    },
+                    contentDescription = if (uiState.playbackStatus == PlaybackStatus.PLAYING) {
+                        strings.statePaused
+                    } else {
+                        strings.statePlaying
+                    },
+                    modifier = Modifier.size(36.dp)
+                )
+            }
         }
 
         IconButton(
@@ -575,7 +668,7 @@ private fun PlayerControlsSection(
         ) {
             Icon(
                 imageVector = Icons.Rounded.SkipNext,
-                contentDescription = "Next Surah",
+                contentDescription = "Next",
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(34.dp)
             )
@@ -589,34 +682,87 @@ private fun PlayerControlsSection(
         ) {
             Icon(
                 imageVector = if (isQueuedDownload) Icons.Rounded.DownloadDone else Icons.Rounded.DownloadForOffline,
-                contentDescription = if (isQueuedDownload) "Queued in download preview" else "Queue download preview",
+                contentDescription = strings.downloadsTitle,
                 tint = if (isQueuedDownload) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 
-    Spacer(modifier = Modifier.height(22.dp))
+    Spacer(modifier = Modifier.height(12.dp))
 
-    // Utility Action Pills (Speed, Sleep Timer, Download status)
+    // Dedicated Volume Control Row
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = { onVolumeChange(if (uiState.volume > 0.01f) 0f else 0.85f) },
+                modifier = Modifier.minimumInteractiveComponentSize()
+            ) {
+                Icon(
+                    imageVector = if (uiState.volume <= 0.01f) {
+                        Icons.AutoMirrored.Rounded.VolumeMute
+                    } else {
+                        Icons.AutoMirrored.Rounded.VolumeUp
+                    },
+                    contentDescription = strings.volumeLabel,
+                    tint = accents.gold
+                )
+            }
+            Slider(
+                value = uiState.volume,
+                onValueChange = onVolumeChange,
+                valueRange = 0f..1f,
+                colors = SliderDefaults.colors(
+                    thumbColor = accents.gold,
+                    activeTrackColor = accents.gold,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("player_volume_slider")
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "${(uiState.volume * 100).roundToInt()}%",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    // Utility Action Pills (Speed, Sleep Timer)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         PlayerUtilityPill(
             icon = Icons.Rounded.Speed,
-            label = "${uiState.playbackSpeed}x Speed",
+            label = "${uiState.playbackSpeed}x",
             isActive = uiState.playbackSpeed != 1.0f,
             onClick = onOpenSpeedSheet,
             tag = "player_speed_btn",
             modifier = Modifier.weight(1f)
         )
+        val timerLabel = when (uiState.sleepTimer) {
+            SleepTimerOption.OFF -> strings.sleepTimer
+            SleepTimerOption.MIN_15 -> strings.sleep15Min
+            SleepTimerOption.MIN_30 -> strings.sleep30Min
+            SleepTimerOption.MIN_45 -> strings.sleep45Min
+            SleepTimerOption.MIN_60 -> strings.sleep60Min
+            SleepTimerOption.END_OF_SURAH -> strings.sleepEndOfSurah
+        }
         PlayerUtilityPill(
             icon = Icons.Rounded.Bedtime,
-            label = if (uiState.sleepTimer == SleepTimerOption.OFF) {
-                "Sleep Timer"
-            } else {
-                uiState.sleepTimer.label
-            },
+            label = timerLabel,
             isActive = uiState.sleepTimer != SleepTimerOption.OFF,
             onClick = onOpenTimerSheet,
             tag = "player_sleep_timer_btn",
@@ -627,7 +773,7 @@ private fun PlayerControlsSection(
 
 @Composable
 private fun PlayerUtilityPill(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     isActive: Boolean,
     onClick: () -> Unit,
